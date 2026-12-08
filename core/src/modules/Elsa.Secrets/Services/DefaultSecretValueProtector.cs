@@ -8,6 +8,8 @@ public class DefaultSecretValueProtector(IOptions<SecretsOptions> options) : ISe
 {
     private const int NonceSize = 12;
     private const int TagSize = 16;
+    private const string EncryptionKeyConfiguration =
+        "Set SecretsOptions.EncryptionKey through the UseSecrets options callback (secrets.ConfigureOptions = options => options.EncryptionKey = key) or the Elsa:Secrets:EncryptionKey configuration path. A configuration value is a base64 string that decodes to 16, 24, or 32 bytes.";
 
     public string Protect(string value)
     {
@@ -106,10 +108,10 @@ public class DefaultSecretValueProtector(IOptions<SecretsOptions> options) : ISe
     {
         var key = options.Value.EncryptionKey;
         if (key == null || key.Length == 0)
-            throw new InvalidOperationException("Elsa Secrets encryption key is not configured. Configure SecretsOptions.EncryptionKey before using the encrypted secrets store.");
+            throw new InvalidOperationException("Elsa Secrets encryption key is not configured. " + EncryptionKeyConfiguration);
 
         if (key.Length is not (16 or 24 or 32))
-            throw new InvalidOperationException("Elsa Secrets encryption key must be exactly 16, 24, or 32 bytes.");
+            throw new InvalidOperationException($"Elsa Secrets encryption key must be exactly 16, 24, or 32 bytes, but the configured key is {key.Length} bytes. " + EncryptionKeyConfiguration);
 
         return key;
     }

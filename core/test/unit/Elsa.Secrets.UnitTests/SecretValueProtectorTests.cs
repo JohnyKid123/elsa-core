@@ -66,15 +66,32 @@ public class SecretValueProtectorTests
     [Theory]
     [InlineData(null)]
     [InlineData(0)]
-    [InlineData(15)]
-    [InlineData(17)]
-    public void Protect_RejectsMissingOrInvalidEncryptionKey(int? keyLength)
+    public void Protect_WhenEncryptionKeyIsMissing_NamesHowToConfigureIt(int? keyLength)
     {
         var protector = CreateProtector(keyLength == null ? null : new byte[keyLength.Value]);
 
         var exception = Assert.Throws<InvalidOperationException>(() => protector.Protect("secret"));
 
-        Assert.Contains("encryption key", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("not configured", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("configured key is", exception.Message, StringComparison.OrdinalIgnoreCase);
+        AssertEncryptionKeyGuidance(exception.Message);
+    }
+
+    [Theory]
+    [InlineData(15)]
+    [InlineData(17)]
+    [InlineData(31)]
+    [InlineData(33)]
+    public void Protect_WhenEncryptionKeyLengthIsInvalid_NamesTheLengthRule(int keyLength)
+    {
+        var protector = CreateProtector(new byte[keyLength]);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => protector.Protect("secret"));
+
+        Assert.Contains("must be exactly 16, 24, or 32 bytes", exception.Message, StringComparison.Ordinal);
+        Assert.Contains($"configured key is {keyLength} bytes", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("not configured", exception.Message, StringComparison.OrdinalIgnoreCase);
+        AssertEncryptionKeyGuidance(exception.Message);
     }
 
     [Theory]
@@ -88,6 +105,14 @@ public class SecretValueProtectorTests
         var exception = Assert.Throws<InvalidOperationException>(() => protector.Unprotect(protectedValue));
 
         Assert.Contains("not supported", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void AssertEncryptionKeyGuidance(string message)
+    {
+        Assert.Contains("options callback", message, StringComparison.Ordinal);
+        Assert.Contains("ConfigureOptions", message, StringComparison.Ordinal);
+        Assert.Contains("Elsa:Secrets:EncryptionKey", message, StringComparison.Ordinal);
+        Assert.Contains("16, 24, or 32 bytes", message, StringComparison.Ordinal);
     }
 
     private static DefaultSecretValueProtector CreateProtector(byte[]? key)
